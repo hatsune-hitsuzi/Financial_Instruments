@@ -1,7 +1,8 @@
 import requests
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator, FuncFormatter
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 import sys
 from pandas.tseries.holiday import USFederalHolidayCalendar
 from pandas.tseries.offsets import CustomBusinessDay
@@ -29,16 +30,16 @@ def convert_to_expiration_code(date_str):
         print("输入格式错误，应为形如 '202508' 的年月格式")
         return None
 
-def get_previous_us_trading_date():
+def get_previous_us_trading_date(now=None):
     """
     获取美国上一个交易日的日期（YYYYMMDD格式）
     排除周末和美国联邦假日
+    now 默认取当前时间，测试时可以传入带时区的 datetime
     """
     # 获取当前日期（美国东部时间）
-    now_utc = datetime.datetime.utcnow()
-    eastern = datetime.timezone(datetime.timedelta(hours=-5))  # 美国东部时间UTC-5
-    now_est = now_utc.astimezone(eastern)
-    current_date = now_est.date()
+    if now is None:
+        now = datetime.now(timezone.utc)
+    current_date = now.astimezone(ZoneInfo('America/New_York')).date()  # 自动处理夏令时
 
     # 创建美国交易日历（排除周末和联邦假日）
     us_bday = CustomBusinessDay(calendar=USFederalHolidayCalendar())
@@ -55,7 +56,7 @@ def fetch_option_data(expiration_code):
     url = 'https://www.cmegroup.com/CmeWS/mvc/Volume/Options/Details'
     params = {
         'productid': '192',
-        'tradedate': get_previous_us_trading_date,
+        'tradedate': get_previous_us_trading_date(),
         'expirationcode': expiration_code,
         'reporttype': 'P'
     }
